@@ -21,6 +21,10 @@
       <button class="btn btn-outline" id="pStopCam" disabled>Stop Camera</button>
     </div>
 
+    {% if lesson.detectable %}
+    <p>{% if lesson.category == 'numbers' %}This lesson uses ASL number handshapes; BSL numbers differ.{% elif lesson.gesture_key == 'ILY' %}This handshape is a real ASL sign.{% else %}This is a hand-shape shortcut of this app, not the real ASL or BSL sign.{% endif %}</p>
+    {% endif %}
+
     <div id="practiceResult" class="practice-result">
       {% if lesson.detectable %}
       Hold the "{{ lesson.word }}" sign steady in front of the camera…

@@ -4,7 +4,7 @@
    gesture recognition still works with no connection). Served at /sw.js
    (see app.py) so its default scope covers the whole site, not just /static/. */
 
-const CACHE_NAME = 'signbridge-shell-v3';
+const CACHE_NAME = 'signbridge-shell-v4';
 
 const SHELL_URLS = [
   '/', '/for-you', '/learn', '/emergency', '/live', '/history', '/gestures-page', '/analytics-page',

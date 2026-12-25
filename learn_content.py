@@ -71,7 +71,7 @@ LESSONS = [
             "Extend your index and middle fingers together, other fingers curled down.", "2️⃣"),
     _lesson("NUM_THREE", "numbers", "NUM_3", "3",
             "The number three.",
-            "Extend your index, middle, and ring fingers, thumb and pinky curled down.", "3️⃣"),
+            "Extend your thumb, index, and middle fingers, ring and pinky curled down.", "3️⃣"),
     _lesson("NUM_FOUR", "numbers", "NUM_4", "4",
             "The number four.",
             "Extend index, middle, ring, and pinky fingers, keep your thumb tucked in.", "4️⃣"),

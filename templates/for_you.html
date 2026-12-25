@@ -27,7 +27,7 @@
     <div class="cam-box" id="camBox">
       <video id="video" playsinline autoplay muted></video>
       <canvas id="overlay"></canvas>
-      <div class="cam-off" id="camOff">Camera is off. Choose a language above, then click "Start Camera" and allow access to begin recognizing hand signs.</div>
+      <div class="cam-off" id="camOff">Camera is off. Choose a language above, then click "Start Camera" and allow access to use hand-shape shortcuts.</div>
     </div>
     <div class="row">
       <button class="btn btn-primary" id="startCam">Start Camera</button>
@@ -41,13 +41,13 @@
       <button class="btn btn-outline" id="muteBtn">🔊 Speak: On</button>
     </div>
     <div class="suggestion-row" id="gestureSuggestions"></div>
-    <<h2 style="margin-top:20px;">Supported Signs <b id="legendLangLabel">· ASL</b></h2>
+    <h2 style="margin-top:20px;">Hand-shape shortcuts <b id="legendLangLabel">· ASL</b></h2>
     <select class="legend-select" id="legend" size="1"></select>
     <div class="legend" id="legend"></div>
     <div class="tip-card gold">
       <b>For Deaf signers</b>
-      For real ASL or BSL words, use <a href="{{ url_for('signs.signs_page') }}">Sign Words</a>. The camera on this page reads still hand shapes as shortcuts; they are not ASL or BSL signs.<br>
-      Sign clearly to the camera and hold each sign for about a second. The detected sign is spoken aloud and added to the transcript automatically. Words marked 🎥 in the dropdown are live camera-detectable; 📖 words are reference vocabulary for this language.
+      For real ASL or BSL words, use <a href="{{ url_for('signs.signs_page') }}">Sign Words</a>. The camera on this page reads still hand shapes as shortcuts; most are not real ASL or BSL signs.<br>
+      Hold each hand shape clearly for about a second. The matching word is spoken aloud and added to the transcript automatically. Words marked 🎥 in the dropdown are live camera-detectable; 📖 words are reference vocabulary for this language.
     </div>
   </div>
 

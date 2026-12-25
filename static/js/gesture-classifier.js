@@ -14,6 +14,7 @@
 
   const FINGERS = { index: [5,6,7,8], middle: [9,10,11,12], ring: [13,14,15,16], pinky: [17,18,19,20] };
   const MAX_FINGER_BEND = 80;   // degrees, summed over the two upper joints
+  const UNSURE_BEND = 15;       // a finger this close to the limit is half bent: no word
   const MAX_THUMB_BEND = 60;
   const MIN_THUMB_SPREAD = 0.6; // thumb tip to index knuckle, in palm lengths
   const MAX_PINCH = 0.3;        // thumb tip to index tip, in palm lengths
@@ -36,10 +37,12 @@
     const palm = dist(p[0], p[9]) || 1e-9;
 
     const extended = {}, margins = [];
+    let unsure = false;
     for(const name in FINGERS){
       const b = bend(p, ...FINGERS[name]);
       extended[name] = b < MAX_FINGER_BEND;
       margins.push(margin(b, MAX_FINGER_BEND, 60));
+      if(Math.abs(b - MAX_FINGER_BEND) < UNSURE_BEND) unsure = true;
     }
     const thumbBend = bend(p, 1, 2, 3, 4);
     const spread = dist(p[4], p[5]) / palm;
@@ -49,12 +52,12 @@
     let shapeKey = null;
     if(dist(p[4], p[8]) / palm < MAX_PINCH && extended.middle && extended.ring && extended.pinky){
       shapeKey = 'OK';
-    } else {
+    } else if(!unsure){
       const code = ['thumb','index','middle','ring','pinky'].map(n => extended[n] ? '1' : '0').join('');
       shapeKey = SHAPE_TABLE[code] || null;
     }
     const confidence = margins.reduce((a,b) => a+b, 0) / margins.length;
-    return { shapeKey, confidence, extended };
+    return { shapeKey, confidence, extended, unsure };
   }
 
   /* Majority vote over recent frames, so one misread frame does not restart the hold. */

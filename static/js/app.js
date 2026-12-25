@@ -47,7 +47,7 @@ async function loadGestureVocabulary(language){
     legendEl.innerHTML = '';
     if(detectableOpts.length){
       const grp = document.createElement('optgroup');
-      grp.label = '🎥 Live camera detection';
+      grp.label = '🎥 Camera shortcuts (hand shapes)';
       detectableOpts.forEach(g => {
         const opt = document.createElement('option');
         opt.textContent = `${g.emoji} ${g.word}`;

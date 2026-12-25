@@ -40,17 +40,12 @@ const stabilizer = SignShape.createStabilizer();
 // Lessons call the two-finger V "PEACE"; the shared table calls it "TWO".
 function lessonShape(shapeKey){ return shapeKey === 'TWO' ? 'PEACE' : shapeKey; }
 
-// ASL-style counting handshapes for the Numbers category: index, index+middle,
-// index+middle+ring, index+middle+ring+pinky, then all five including thumb.
+// ASL counting handshapes: 3 is thumb, index and middle; 6-9 (other fingers) are not lessons.
 function classifyNumber(extended){
-  const seq = ['index','middle','ring','pinky'];
-  let n = 0;
-  for(const key of seq){ if(extended[key]) n++; else break; }
-  if(n === 4 && extended.thumb) return 'NUM_5';
-  if(n === 4) return 'NUM_4';
-  if(n === 3) return 'NUM_3';
-  if(n === 2) return 'NUM_2';
-  if(n === 1) return 'NUM_1';
+  const up = ['index','middle','ring','pinky'].map(n => extended[n] ? '1' : '0').join('');
+  if(up === '1111') return extended.thumb ? 'NUM_5' : 'NUM_4';
+  if(up === '1100') return extended.thumb ? 'NUM_3' : 'NUM_2';
+  if(up === '1000') return 'NUM_1';
   return null;
 }
 
@@ -165,7 +160,7 @@ function onResults(results){
 
     const world = results.multiHandWorldLandmarks && results.multiHandWorldLandmarks[0];
     const reading = SignShape.classify(lm, world, { width: pVideo.videoWidth, height: pVideo.videoHeight });
-    const shapeKey = LESSON.category === 'numbers' ? classifyNumber(reading.extended) : lessonShape(reading.shapeKey);
+    const shapeKey = LESSON.category === 'numbers' ? (reading.unsure ? null : classifyNumber(reading.extended)) : lessonShape(reading.shapeKey);
     const confidence = Math.round(reading.confidence * 100);
 
     setFeedback('Detected', shapeKey ? 'good' : 'average', shapeKey || 'Unclear');
