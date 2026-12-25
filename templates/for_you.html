@@ -46,6 +46,7 @@
     <div class="legend" id="legend"></div>
     <div class="tip-card gold">
       <b>For Deaf signers</b>
+      For real ASL or BSL words, use <a href="{{ url_for('signs.signs_page') }}">Sign Words</a>. The camera on this page reads still hand shapes as shortcuts; they are not ASL or BSL signs.<br>
       Sign clearly to the camera and hold each sign for about a second. The detected sign is spoken aloud and added to the transcript automatically. Words marked 🎥 in the dropdown are live camera-detectable; 📖 words are reference vocabulary for this language.
     </div>
   </div>
@@ -130,5 +131,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="{{ url_for('static', filename='js/gesture-classifier.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% endblock %}

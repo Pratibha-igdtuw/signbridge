@@ -20,8 +20,6 @@ const micBtn = document.getElementById('micBtn');
 
 let speakEnabled = true;
 let lastSpokenGesture = null;
-let stableGesture = null;
-let stableCount = 0;
 let camera = null;
 let hands = null;
 
@@ -32,7 +30,7 @@ async function loadGestureVocabulary(language){
     const res = await fetch(`/api/gestures?language=${encodeURIComponent(currentLanguage)}`);
     const list = await res.json();
     GESTURES = {};
-    SHAPE_MAP = {};
+    SHAPE_MAP = SignShape.buildShapeMap(list);
 
     const detectableOpts = [];
     const referenceOpts = [];
@@ -40,7 +38,6 @@ async function loadGestureVocabulary(language){
     list.forEach(g => {
       GESTURES[g.gesture_key] = { word: g.word, emoji: g.emoji };
       if(g.detectable && g.shape_key){
-        SHAPE_MAP[g.shape_key] = { gesture_key: g.gesture_key, word: g.word, emoji: g.emoji };
         detectableOpts.push(g);
       } else {
         referenceOpts.push(g);
@@ -71,8 +68,7 @@ async function loadGestureVocabulary(language){
     if(legendLangLabelEl) legendLangLabelEl.textContent = `· ${currentLanguage} (${list.length} signs)`;
 
     // reset live-tracking state so a stale shape from the old language doesn't fire
-    stableGesture = null;
-    stableCount = 0;
+    stabilizer.reset();
     lastSpokenGesture = null;
     if(gestureLabelEl) gestureLabelEl.textContent = '—';
   }catch(e){
@@ -198,66 +194,11 @@ async function fetchReplySuggestions(transcript){
 
 /* ===================== Feature 1: Hand sign recognition ===================== */
 
-// Every possible sign is reduced to which of the 5 fingers are extended.
-// This table is what actually determines what the camera CAN tell apart —
-// 11 distinguishable static hand shapes, shared across all 3 languages.
-// ASL numbers verified against "American Sign Language For Dummies" (Penilla &
-// Taylor): 3 is thumb+index+middle (not just index+middle+ring — that shape is
-// actually 6, distinguished from 3 by the thumb), and 6-9 are the "3/4-fingers up,
-// thumb touches one fingertip" family — which finger the thumb touches is what
-// tells them apart, so each gets its own key here.
-const SHAPE_TABLE = {
-  '00000': 'FIST',
-  '11111': 'OPEN_HAND',
-  '01000': 'ONE',
-  '01100': 'TWO',
-  '11100': 'THREE',   // thumb + index + middle
-  '01111': 'FOUR',
-  '01110': 'SIX',      // index+middle+ring up, thumb touches pinky tip
-  '01101': 'SEVEN',    // index+middle+pinky up, thumb touches ring tip
-  '01011': 'EIGHT',    // index+ring+pinky up, thumb touches middle tip
-  '00111': 'NINE',     // middle+ring+pinky up, thumb touches index tip
-  '10000': 'THUMB',
-  '00001': 'PINKY',
-  '11001': 'ILY',
-  '01001': 'ROCK',
-};
-
-// ---------- Local geometry classifier (always available, fully offline) ----------
-// Returns a confidence alongside the shape, instead of a flat yes/no: each finger's
-// extended/curled reading has a margin (how far its tip/knuckle distance ratio sits
-// from the 1.0 decision boundary). Averaging those margins gives a rough but honest
-// 0..1 confidence — a fist held loosely reads lower than one held tight, for example.
-function classifyGestureLocal(lm){
-  const wrist = lm[0];
-  function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
-
-  const fingers = {
-    thumb:  { tip: lm[4],  pip: lm[3],  mcp: lm[2] },
-    index:  { tip: lm[8],  pip: lm[6] },
-    middle: { tip: lm[12], pip: lm[10] },
-    ring:   { tip: lm[16], pip: lm[14] },
-    pinky:  { tip: lm[20], pip: lm[18] },
-  };
-
-  const ratios = {};
-  for(const name of ['index','middle','ring','pinky']){
-    const f = fingers[name];
-    ratios[name] = dist(f.tip, wrist) / (dist(f.pip, wrist) * 1.15);
-  }
-  ratios.thumb = dist(fingers.thumb.tip, lm[17]) / (dist(fingers.thumb.mcp, lm[17]) * 1.1);
-
-  const key = ['thumb','index','middle','ring','pinky']
-    .map(name => ratios[name] > 1 ? '1' : '0').join('');
-
-  const shapeKey = SHAPE_TABLE[key] || null;
-  if(!shapeKey) return { shapeKey: null, confidence: 0 };
-
-  const margins = Object.values(ratios).map(r => Math.min(Math.abs(r - 1) / 0.6, 1));
-  const confidence = margins.reduce((a,b) => a+b, 0) / margins.length;
-
-  return { shapeKey, confidence };
+// Hand-shape logic lives in gesture-classifier.js, shared by all camera pages.
+function classifyGestureLocal(lm, world){
+  return SignShape.classify(lm, world, { width: video.videoWidth, height: video.videoHeight });
 }
+const stabilizer = SignShape.createStabilizer();
 
 // ---------- Optional external ML classifier (plug-in point) ----------
 // Leave ML_API_URL empty (default) to run entirely on the local geometry classifier
@@ -306,9 +247,9 @@ async function classifyGestureRemote(lm){
   }
 }
 
-async function classifySign(lm){
+async function classifySign(lm, world){
   const remote = await classifyGestureRemote(lm);
-  return remote || classifyGestureLocal(lm);
+  return remote || classifyGestureLocal(lm, world);
 }
 
 // ---------- Live confidence readout ----------
@@ -323,44 +264,39 @@ if(!confidenceEl && gestureLabelEl){
   gestureLabelEl.insertAdjacentElement('afterend', confidenceEl);
 }
 
-const STABLE_FRAMES_REQUIRED = 6;
 
-function updateConfidenceReadout(shapeKey, confidence){
+function updateConfidenceReadout(shapeKey, confidence, hold){
   if(!confidenceEl) return;
   if(!shapeKey){ confidenceEl.textContent = ''; return; }
   const pct = Math.round((confidence || 0) * 100);
-  const holding = stableCount < STABLE_FRAMES_REQUIRED ? ` · holding ${stableCount}/${STABLE_FRAMES_REQUIRED}` : '';
+  const holding = hold && hold.count < hold.needed ? ` · holding ${hold.count}/${hold.needed}` : '';
   confidenceEl.textContent = `${pct}% confidence${holding}`;
 }
 
 function handleClassification(shapeKey, confidence){
-  if(shapeKey && shapeKey === stableGesture){ stableCount++; }
-  else { stableGesture = shapeKey; stableCount = 0; }
+  const hold = stabilizer.push(shapeKey);
+  updateConfidenceReadout(shapeKey, confidence, hold);
 
-  updateConfidenceReadout(shapeKey, confidence);
-
-  // Debug aid: open the browser console (F12) while signing to see exactly what
-  // raw shape key the classifier read each frame, and whether it's wired to a word
-  // in SHAPE_MAP yet. Cheap no-op in normal use.
-  if(shapeKey && stableCount === STABLE_FRAMES_REQUIRED && !SHAPE_MAP[shapeKey]){
-    console.debug(`SignBridge: recognized shape "${shapeKey}" but it isn't wired to any word in ${currentLanguage} yet.`);
+  // Debug aid: the console shows shapes that have no word in this language.
+  if(hold.justLocked && !SHAPE_MAP[hold.locked]){
+    console.debug(`SignBridge: recognized shape "${hold.locked}" but it isn't wired to any word in ${currentLanguage} yet.`);
   }
 
-  if(shapeKey && stableCount === STABLE_FRAMES_REQUIRED && SHAPE_MAP[shapeKey]){
-    const info = SHAPE_MAP[shapeKey];
+  if(hold.justLocked && SHAPE_MAP[hold.locked]){
+    const info = SHAPE_MAP[hold.locked];
     gestureLabelEl.textContent = `${info.emoji} ${info.word}`;
-    if(lastSpokenGesture !== shapeKey){
+    if(lastSpokenGesture !== hold.locked){
       speak(info.word);
       addTranscriptLine('Sign', info.word, 'them');
       flashNode(nodeHearing);
       logTranslation('sign', info.word, info.gesture_key);
-      lastSpokenGesture = shapeKey;
+      lastSpokenGesture = hold.locked;
       gestureHistory.push(info.word);
       if(gestureHistory.length > 5) gestureHistory.shift();
       fetchGestureSuggestions();
     }
   }
-  if(!shapeKey){ gestureLabelEl.textContent = '—'; lastSpokenGesture = null; }
+  if(!hold.locked){ gestureLabelEl.textContent = '—'; lastSpokenGesture = null; }
 }
 
 // ---------- ISL word-level detection (external model, quick demo) ----------
@@ -375,6 +311,7 @@ function handleClassification(shapeKey, confidence){
 const ISL_CLIP_LENGTH = 16;
 const ISL_FRAME_INTERVAL_MS = 80; // ~12.5 fps — matches the reference model's training/serving setup
 const ISL_RESIZE_DIM = 224;       // the model expects 224x224 frames
+const ISL_MIN_CONFIDENCE = 0.5;   // below this the word is not shown or spoken
 
 let islFrameBuffer = [];
 let islLastCaptureAt = 0;
@@ -417,6 +354,10 @@ async function submitIslClip(frames){
     const word = data.prediction;
     const conf = typeof data.confidence === 'number' ? data.confidence : 0;
     if(!word) return;
+    if(conf < ISL_MIN_CONFIDENCE){
+      if(confidenceEl) confidenceEl.textContent = 'Not sure. Please sign that again.';
+      return;
+    }
 
     gestureLabelEl.textContent = `🤟 ${word}`;
     if(confidenceEl) confidenceEl.textContent = `${Math.round(conf*100)}% confidence (ISL word model)`;
@@ -456,8 +397,8 @@ function handleIslFrame(){
 // ILY, etc.), so a second hand in frame — a support hand, or just a hand resting
 // in view — shouldn't block detection. This also means signers who favor either
 // hand still get recognized, instead of only ever reading "hand #1".
-async function classifyHands(handsLandmarksList){
-  const results = await Promise.all(handsLandmarksList.map(lm => classifySign(lm)));
+async function classifyHands(handsLandmarksList, worldList){
+  const results = await Promise.all(handsLandmarksList.map((lm, i) => classifySign(lm, worldList && worldList[i])));
   let best = { shapeKey: null, confidence: 0 };
   for(const r of results){
     if(r.shapeKey && r.confidence > best.confidence) best = r;
@@ -484,10 +425,12 @@ function onResults(results){
     if(currentLanguage === 'ISL'){
       handleIslFrame();
     } else {
-      classifyHands(handsList).then(({shapeKey, confidence}) => handleClassification(shapeKey, confidence));
+      classifyHands(handsList, results.multiHandWorldLandmarks).then(({shapeKey, confidence}) => handleClassification(shapeKey, confidence));
     }
   } else if(currentLanguage !== 'ISL'){
     handleClassification(null, 0);
+  } else {
+    islFrameBuffer = []; // don't join frames from separate signs into one clip
   }
   ctx.restore();
 }

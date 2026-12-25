@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Sign Words — SignBridge{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1 class="display page-title">Sign Words</h1>
+  <p class="page-sub">Raise your hands, sign one word, then lower them. Recognition is word by word; it does not translate sentences or sign grammar.</p>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Camera <b id="swLangLabel">· ASL</b></h2>
+    <div class="row" style="margin-bottom:12px;">
+      <button class="btn btn-primary" id="swASL">ASL</button>
+      <button class="btn btn-outline" id="swBSL">BSL</button>
+    </div>
+    <div class="cam-box">
+      <video id="swVideo" playsinline autoplay muted></video>
+      <canvas id="swOverlay"></canvas>
+      <div class="cam-off" id="swCamOff">Camera is off. Sit so that your head, shoulders and hands are visible.</div>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" id="swStart">Start Camera</button>
+      <button class="btn btn-outline" id="swStop" disabled>Stop Camera</button>
+    </div>
+    <p id="swStatus" role="status" aria-live="polite"></p>
+    <div class="gesture-readout">
+      <div>
+        <div class="label">Word</div>
+        <div class="value" id="swWord">—</div>
+      </div>
+      <button class="btn btn-outline" id="swMute">🔊 Speak: On</button>
+    </div>
+    <div class="suggestion-row" id="swChoices"></div>
+  </div>
+
+  <div class="card">
+    <h2>Your sentence</h2>
+    <p id="swSentence">—</p>
+    <div class="row">
+      <button class="btn btn-primary" id="swSay">Speak sentence</button>
+      <button class="btn btn-outline" id="swUndo">Remove last word</button>
+      <button class="btn btn-outline" id="swClear">Clear</button>
+    </div>
+
+    <div id="swAslPanel">
+      <h2 style="margin-top:20px;">ASL words</h2>
+      <p id="swAslInfo">Checking the model…</p>
+      <p>To recognise a sign, face, body and hand positions (not video) are sent to the server. They are not saved.</p>
+    </div>
+
+    <div id="swBslPanel" hidden>
+      <h2 style="margin-top:20px;">Teach a BSL sign</h2>
+      <p>Ask a fluent BSL signer to record each word at least 3 times (5 is better). The app copies what it is shown, so a wrongly made sign is learnt wrongly. Only hand and body positions are saved, not video.</p>
+      <div class="row">
+        <input type="text" id="swTeachWord" maxlength="60" placeholder="Word, for example: thank you" style="flex:1; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--panel-2); font-family:inherit;" />
+        <button class="btn btn-primary" id="swRecord">Record one example</button>
+      </div>
+      <ul id="swWords"></ul>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic@0.5.1675471629/holistic.js" crossorigin="anonymous"></script>
+<script src="{{ url_for('static', filename='js/sign-words.js') }}"></script>
+<script src="{{ url_for('static', filename='js/signs-page.js') }}"></script>
+{% endblock %}

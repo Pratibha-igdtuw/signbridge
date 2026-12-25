@@ -9,6 +9,7 @@ class Config:
         'DATABASE_URL', f"sqlite:///{os.path.join(basedir, 'signbridge.db')}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    ASL_MODEL_DIR = os.environ.get('ASL_MODEL_DIR', os.path.join(basedir, 'models', 'asl'))
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
     PERMANENT_SESSION_LIFETIME = 60 * 60 * 8  # 8 hours

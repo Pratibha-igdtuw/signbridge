@@ -81,6 +81,8 @@ class Gesture(db.Model):
     emoji = db.Column(db.String(10), default='\U0001f590')
     is_custom = db.Column(db.Boolean, default=False)
     language = db.Column(db.String(10), default='ASL', nullable=False)  # ASL, BSL, ISL
+    shape_key = db.Column(db.String(30))  # hand shape the camera can match, if any
+    detectable = db.Column(db.Boolean, default=False)
 
     __table_args__ = (db.UniqueConstraint('user_id', 'gesture_key', 'language', name='uq_user_gesture_lang'),)
 
@@ -91,6 +93,8 @@ class Gesture(db.Model):
             'emoji': self.emoji,
             'is_custom': self.is_custom,
             'language': self.language,
+            'shape_key': self.shape_key,
+            'detectable': bool(self.detectable),
         }
 
 
@@ -123,6 +127,20 @@ class PracticeAttempt(db.Model):
             'correct': self.correct,
             'created_at': self.created_at.isoformat(),
         }
+
+
+class SignSample(db.Model):
+    """One recorded example of a signed word, used for languages without a trained model."""
+    __tablename__ = 'sign_samples'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    language = db.Column(db.String(10), nullable=False)
+    word = db.Column(db.String(60), nullable=False)
+    frames = db.Column(db.Text, nullable=False)  # JSON features, no images
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', backref=db.backref('sign_samples', lazy=True, cascade='all, delete-orphan'))
 
 
 class LoginEvent(db.Model):
@@ -316,6 +334,21 @@ ISL_GESTURES = [
 
 DEFAULT_GESTURES = ASL_GESTURES + BSL_GESTURES + ISL_GESTURES
 
+# Signs the camera can recognise: (shape_key, word, emoji), same for every language.
+SHAPE_GESTURES = [
+    ('FIST', 'Yes', '\u270a'),
+    ('OPEN_HAND', 'Hello', '\U0001f44b'),
+    ('ONE', 'Wait', '\u261d\ufe0f'),
+    ('TWO', 'Peace', '\u270c\ufe0f'),
+    ('THREE', 'Three', '3\ufe0f\u20e3'),
+    ('FOUR', 'Four', '4\ufe0f\u20e3'),
+    ('THUMB', 'Thank you', '\U0001f44d'),
+    ('PINKY', 'Promise', '\U0001f919'),
+    ('ILY', 'I love you', '\U0001f91f'),
+    ('ROCK', 'Rock on', '\U0001f918'),
+    ('OK', 'OK', '\U0001f44c'),
+]
+
 
 def run_light_migrations():
     """
@@ -338,9 +371,18 @@ def run_light_migrations():
 
     add_column_if_missing('conversations', 'mode', "VARCHAR(20) DEFAULT 'chat'")
     add_column_if_missing('translations', 'sender', 'VARCHAR(10)')
+    add_column_if_missing('translations', 'language', "VARCHAR(10) DEFAULT 'ASL'")
+    add_column_if_missing('gestures', 'shape_key', 'VARCHAR(30)')
+    add_column_if_missing('gestures', 'detectable', 'BOOLEAN DEFAULT 0')
 
 
 def seed_default_gestures():
+    for language in ('ASL', 'BSL', 'ISL'):
+        for shape, word, emoji in SHAPE_GESTURES:
+            key = f'{language}_{shape}'
+            if not Gesture.query.filter_by(gesture_key=key, user_id=None, language=language).first():
+                db.session.add(Gesture(gesture_key=key, word=word, emoji=emoji, is_custom=False,
+                                       user_id=None, language=language, shape_key=shape, detectable=True))
     for key, word, emoji, language in DEFAULT_GESTURES:
         exists = Gesture.query.filter_by(gesture_key=key, user_id=None, language=language).first()
         if not exists:

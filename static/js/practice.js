@@ -17,7 +17,6 @@ const pSuccessRateEl = document.getElementById('pSuccessRate');
 let pCamera = null, pHands = null;
 let attemptsCount = 0;
 let lastLoggedAt = 0;
-let stableKey = null, stableCount = 0;
 
 /* ---------- hidden canvas used only to sample average brightness for the lighting check ---------- */
 const lightCanvas = document.createElement('canvas');
@@ -35,42 +34,11 @@ function sampleLighting(){
   return sum / (data.length / 4); // 0-255 average luminance
 }
 
-/* ---------- geometry helpers (mirrors app.js classifyGesture, plus confidence + numbers) ---------- */
-function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+/* ---------- hand shape (shared logic in gesture-classifier.js) ---------- */
+const stabilizer = SignShape.createStabilizer();
 
-function fingerGeometry(lm){
-  const wrist = lm[0];
-  const fingers = {
-    thumb:  { tip: lm[4],  pip: lm[3],  mcp: lm[2] },
-    index:  { tip: lm[8],  pip: lm[6] },
-    middle: { tip: lm[12], pip: lm[10] },
-    ring:   { tip: lm[16], pip: lm[14] },
-    pinky:  { tip: lm[20], pip: lm[18] },
-  };
-  const ratios = {};
-  const extended = {};
-  for(const name of ['index','middle','ring','pinky']){
-    const f = fingers[name];
-    const ratio = dist(f.tip, wrist) / (dist(f.pip, wrist) || 0.0001);
-    ratios[name] = ratio;
-    extended[name] = ratio > 1.15;
-  }
-  const thumbRatio = dist(fingers.thumb.tip, lm[17]) / (dist(fingers.thumb.mcp, lm[17]) || 0.0001);
-  ratios.thumb = thumbRatio;
-  extended.thumb = thumbRatio > 1.1;
-  return { extended, ratios };
-}
-
-function classifyShape(extended){
-  const count = ['index','middle','ring','pinky'].filter(k => extended[k]).length;
-  if(extended.thumb && extended.index && !extended.middle && !extended.ring && extended.pinky) return 'ILY';
-  if(count >= 4) return 'OPEN_HAND';
-  if(count === 0 && !extended.thumb) return 'FIST';
-  if(extended.index && extended.middle && !extended.ring && !extended.pinky) return 'PEACE';
-  if(extended.index && !extended.middle && !extended.ring && !extended.pinky && !extended.thumb) return 'ONE';
-  if(extended.thumb && !extended.index && !extended.middle && !extended.ring && !extended.pinky) return 'THUMB';
-  return null;
-}
+// Lessons call the two-finger V "PEACE"; the shared table calls it "TWO".
+function lessonShape(shapeKey){ return shapeKey === 'TWO' ? 'PEACE' : shapeKey; }
 
 // ASL-style counting handshapes for the Numbers category: index, index+middle,
 // index+middle+ring, index+middle+ring+pinky, then all five including thumb.
@@ -84,21 +52,6 @@ function classifyNumber(extended){
   if(n === 2) return 'NUM_2';
   if(n === 1) return 'NUM_1';
   return null;
-}
-
-// Confidence: average margin between each finger's ratio and the extend/curl threshold,
-// scaled to 0-100. A hand held cleanly in the expected shape scores near 100; a borderline
-// or shaky hand-shape scores lower — this is read directly off the same landmarks used to
-// classify the gesture, not a random or simulated number.
-function computeConfidence(ratios){
-  const thresholds = { index: 1.15, middle: 1.15, ring: 1.15, pinky: 1.15, thumb: 1.1 };
-  let total = 0, n = 0;
-  for(const key in thresholds){
-    const margin = Math.abs(ratios[key] - thresholds[key]) / thresholds[key];
-    total += Math.min(1, margin * 2.2); // scale so a decisive pose approaches 1.0
-    n++;
-  }
-  return Math.round((total / n) * 100);
 }
 
 function bboxFraction(lm){
@@ -210,9 +163,10 @@ function onResults(results){
     document.getElementById('fvProcessing').textContent = 'Analyzing…';
     setDot('dotProcessing', 'good');
 
-    const { extended, ratios } = fingerGeometry(lm);
-    const shapeKey = LESSON.category === 'numbers' ? classifyNumber(extended) : classifyShape(extended);
-    const confidence = computeConfidence(ratios);
+    const world = results.multiHandWorldLandmarks && results.multiHandWorldLandmarks[0];
+    const reading = SignShape.classify(lm, world, { width: pVideo.videoWidth, height: pVideo.videoHeight });
+    const shapeKey = LESSON.category === 'numbers' ? classifyNumber(reading.extended) : lessonShape(reading.shapeKey);
+    const confidence = Math.round(reading.confidence * 100);
 
     setFeedback('Detected', shapeKey ? 'good' : 'average', shapeKey || 'Unclear');
     setFeedback('Confidence', confidence >= 70 ? 'good' : confidence >= 40 ? 'average' : 'poor', `${confidence}%`);
@@ -235,11 +189,10 @@ function onResults(results){
     if(lighting != null && lighting < 45) suggestions.push('Improve lighting — face a light source if possible.');
     showSuggestions(suggestions);
 
-    if(shapeKey && shapeKey === stableKey){ stableCount++; } else { stableKey = shapeKey; stableCount = 0; }
-
-    if(LESSON.detectable && shapeKey && stableCount === 6 && Date.now() - lastLoggedAt > 1500){
+    const hold = stabilizer.push(shapeKey);
+    if(LESSON.detectable && hold.justLocked && Date.now() - lastLoggedAt > 1500){
       lastLoggedAt = Date.now();
-      logAttempt(shapeKey, confidence);
+      logAttempt(hold.locked, confidence);
     }
   } else {
     setFeedback('Distance', 'poor', '—');
@@ -249,7 +202,7 @@ function onResults(results){
     setFeedback('Detected', 'poor', '—');
     setFeedback('Confidence', 'poor', '—');
     pConfidenceEl.textContent = '—';
-    stableKey = null; stableCount = 0;
+    stabilizer.reset();
     showSuggestions(['Show one hand clearly to the camera to begin.']);
   }
   pCtx.restore();

@@ -23,8 +23,8 @@ def test_translate_invalid_source(registered_client):
 def test_default_gestures_present(registered_client):
     res = registered_client.get('/api/gestures')
     keys = [g['gesture_key'] for g in res.get_json()]
-    assert 'OPEN_HAND' in keys
-    assert 'ILY' in keys
+    assert 'ASL_OPEN_HAND' in keys
+    assert 'ASL_ILY' in keys
 
 
 def test_add_custom_gesture(registered_client):
@@ -57,3 +57,11 @@ def test_clear_history(registered_client):
     registered_client.delete('/api/history')
     res = registered_client.get('/api/history')
     assert res.get_json() == []
+
+
+def test_gesture_api_exposes_hand_shapes(registered_client):
+    """The camera pages can only match a hand shape to a word if the API sends it."""
+    for language in ('ASL', 'BSL', 'ISL'):
+        rows = registered_client.get(f'/api/gestures?language={language}').get_json()
+        shapes = {g.get('shape_key') for g in rows if g.get('detectable')}
+        assert {'FIST', 'OPEN_HAND', 'ONE', 'TWO', 'THUMB', 'ILY', 'OK'} <= shapes

@@ -152,37 +152,12 @@ const liveCtx = liveOverlay.getContext('2d');
 const liveCamOff = document.getElementById('liveCamOff');
 let liveCamera = null, liveHands = null;
 let GESTURES = {};
-let stableGesture = null, stableCount = 0, lastSigned = null;
+const stabilizer = SignShape.createStabilizer();
+let lastSigned = null;
 
 fetch('/api/gestures').then(r => r.json()).then(list => {
-  list.forEach(g => { GESTURES[g.gesture_key] = { word: g.word, emoji: g.emoji }; });
+  GESTURES = SignShape.buildShapeMap(list); // keyed by hand shape
 }).catch(() => {});
-
-function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
-function classifyGesture(lm){
-  const wrist = lm[0];
-  const fingers = {
-    thumb:  { tip: lm[4],  pip: lm[3],  mcp: lm[2] },
-    index:  { tip: lm[8],  pip: lm[6] },
-    middle: { tip: lm[12], pip: lm[10] },
-    ring:   { tip: lm[16], pip: lm[14] },
-    pinky:  { tip: lm[20], pip: lm[18] },
-  };
-  const extended = {};
-  for(const name of ['index','middle','ring','pinky']){
-    const f = fingers[name];
-    extended[name] = dist(f.tip, wrist) > dist(f.pip, wrist) * 1.15;
-  }
-  extended.thumb = dist(fingers.thumb.tip, lm[17]) > dist(fingers.thumb.mcp, lm[17]) * 1.1;
-  const count = Object.values(extended).filter(Boolean).length;
-  if(extended.thumb && extended.index && !extended.middle && !extended.ring && extended.pinky) return 'ILY';
-  if(count >= 4) return 'OPEN_HAND';
-  if(count === 0) return 'FIST';
-  if(extended.index && extended.middle && !extended.ring && !extended.pinky) return 'PEACE';
-  if(extended.index && !extended.middle && !extended.ring && !extended.pinky && !extended.thumb) return 'ONE';
-  if(extended.thumb && !extended.index && !extended.middle && !extended.ring && !extended.pinky) return 'THUMB';
-  return null;
-}
 
 function onLiveResults(results){
   liveOverlay.width = liveVideo.videoWidth || 640;
@@ -195,13 +170,18 @@ function onLiveResults(results){
       drawConnectors(liveCtx, lm, Hands.HAND_CONNECTIONS, { color: '#3FD9C7', lineWidth: 3 });
       drawLandmarks(liveCtx, lm, { color: '#F2A33E', lineWidth: 1, radius: 3 });
     }
-    const g = classifyGesture(lm);
-    if(g && g === stableGesture){ stableCount++; } else { stableGesture = g; stableCount = 0; }
-    if(g && stableCount === 6 && GESTURES[g] && lastSigned !== g){
-      sendMessage('deaf', 'sign', GESTURES[g].word, g);
+    const world = results.multiHandWorldLandmarks && results.multiHandWorldLandmarks[0];
+    const { shapeKey } = SignShape.classify(lm, world, { width: liveVideo.videoWidth, height: liveVideo.videoHeight });
+    const hold = stabilizer.push(shapeKey);
+    const g = hold.locked;
+    if(hold.justLocked && GESTURES[g] && lastSigned !== g){
+      sendMessage('deaf', 'sign', GESTURES[g].word, GESTURES[g].gesture_key);
       lastSigned = g;
     }
     if(!g) lastSigned = null;
+  } else {
+    stabilizer.reset();
+    lastSigned = null;
   }
   liveCtx.restore();
 }
