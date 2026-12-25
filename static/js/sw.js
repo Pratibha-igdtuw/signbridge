@@ -4,12 +4,12 @@
    gesture recognition still works with no connection). Served at /sw.js
    (see app.py) so its default scope covers the whole site, not just /static/. */
 
-const CACHE_NAME = 'signbridge-shell-v4';
+const CACHE_NAME = 'signbridge-shell-v8';
 
 const SHELL_URLS = [
   '/', '/for-you', '/learn', '/emergency', '/live', '/history', '/gestures-page', '/analytics-page',
   '/static/css/style.css', '/static/css/home.css', '/static/css/landing.css',
-  '/static/js/gesture-classifier.js', '/static/js/sign-words.js', '/static/js/signs-page.js', '/static/js/app.js', '/static/js/practice.js', '/static/js/emergency.js', '/static/js/live.js',
+  '/static/js/gesture-classifier.js', '/static/js/sign-words.js', '/static/js/signs-page.js', '/static/js/asl-model.js', '/static/js/alphabet.js', '/static/js/alphabet-page.js', '/static/js/app.js', '/static/js/practice.js', '/static/js/emergency.js', '/static/js/live.js',
   '/static/js/offline.js',
   // MediaPipe (hand-tracking) — without these cached, camera-based recognition can't
   // start at all when offline, since they're normally loaded from a CDN.

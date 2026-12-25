@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Alphabet — SignBridge{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1 class="display page-title">ASL Alphabet</h1>
+  <p class="page-sub">Spell with letters or count with numbers. J and Z are movements: teach those on <a href="{{ url_for('signs.signs_page') }}">Sign Words</a>.</p>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Camera</h2>
+    <div class="row" style="margin-bottom:12px;">
+      <button class="btn btn-primary" id="abLetters">Letters</button>
+      <button class="btn btn-outline" id="abNumbers">Numbers</button>
+    </div>
+    <div class="cam-box">
+      <video id="abVideo" playsinline autoplay muted></video>
+      <canvas id="abOverlay"></canvas>
+      <div class="cam-off" id="abCamOff">Camera is off.</div>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" id="abStart">Start Camera</button>
+      <button class="btn btn-outline" id="abStop" disabled>Stop Camera</button>
+    </div>
+    <p id="abStatus" role="status" aria-live="polite"></p>
+    <div class="gesture-readout">
+      <div><div class="label">Letter</div><div class="value" id="abLetter">—</div></div>
+      <button class="btn btn-outline" id="abMute">🔊 Speak: On</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your text</h2>
+    <p id="abWord" style="font-size:1.6rem; letter-spacing:.08em;">—</p>
+    <div class="row">
+      <button class="btn btn-primary" id="abSay">Speak</button>
+      <button class="btn btn-outline" id="abSpace">Space</button>
+      <button class="btn btn-outline" id="abBack">Delete letter</button>
+      <button class="btn btn-outline" id="abClear">Clear</button>
+    </div>
+    <h2 style="margin-top:20px;">Add your own examples (optional)</h2>
+    <p id="abCount"></p>
+    <p>If a sign is missed or misread, click it and record your own hand. For a double letter, relax your hand in between. Move your hand out of view to finish and hear the word.</p>
+    <div id="abGrid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:8px;"></div>
+    <button class="btn btn-outline" id="abForget" hidden style="margin-top:12px;">Delete my recordings</button>
+    <p style="margin-top:12px; font-size:.85rem;">Built-in examples: <a href="https://github.com/eliutley1-hash/asl-flashcards">asl-flashcards</a> by Eli Utley (MIT).</p>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="{{ url_for('static', filename='js/gesture-classifier.js') }}"></script>
+<script src="{{ url_for('static', filename='js/asl-model.js') }}"></script>
+<script src="{{ url_for('static', filename='js/alphabet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/alphabet-page.js') }}"></script>
+{% endblock %}
