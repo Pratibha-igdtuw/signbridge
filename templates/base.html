@@ -38,6 +38,7 @@
       <symbol id="icon-message" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
       <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
       <symbol id="icon-sign" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 10.5"/></symbol>
+      <symbol id="icon-letters" viewBox="0 0 24 24"><path d="M4 19 9 5l5 14"/><path d="M5.8 14h6.4"/><path d="M16 12h4v7"/><path d="M20 15.5h-2.5a1.75 1.75 0 0 0 0 3.5H20"/></symbol>
       <symbol id="icon-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
       <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
       <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
@@ -66,6 +67,9 @@
       </a>
       <a href="{{ url_for('signs.signs_page') }}" class="nav-item {{ 'active' if active=='signs' }}" data-tooltip="Sign Words">
         <svg class="nav-icon"><use href="#icon-sign"/></svg><span class="nav-label">Sign Words</span>
+      </a>
+      <a href="{{ url_for('signs.alphabet_page') }}" class="nav-item {{ 'active' if active=='alphabet' }}" data-tooltip="Alphabet">
+        <svg class="nav-icon"><use href="#icon-letters"/></svg><span class="nav-label">Alphabet</span>
       </a>
       <a href="{{ url_for('live.live_page') }}" class="nav-item {{ 'active' if active=='live' }}" data-tooltip="Live Conversation">
         <svg class="nav-icon"><use href="#icon-message"/></svg><span class="nav-label">Live</span>
@@ -145,7 +149,7 @@
             Accessibility
           </button>
           <div class="profile-panel-divider"></div>
-          <button type="button" class="profile-item profile-logout" id="logoutBtn" role="menuitem">
+          <button type="button" class="profile-item profile-logout" id="logoutBtn" role="menuitem" {{ 'hidden' if config.GUEST_MODE }}>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
             Log out
           </button>
@@ -159,6 +163,7 @@
     <a href="{{ url_for('learn.learn_page') }}" class="{{ 'active' if active=='learn' }}"><svg class="nav-icon"><use href="#icon-book"/></svg>Learn</a>
     <a href="{{ url_for('analytics.for_you_page') }}" class="{{ 'active' if active=='foryou' }}"><svg class="nav-icon"><use href="#icon-star"/></svg>For You</a>
     <a href="{{ url_for('signs.signs_page') }}" class="{{ 'active' if active=='signs' }}"><svg class="nav-icon"><use href="#icon-sign"/></svg>Sign Words</a>
+    <a href="{{ url_for('signs.alphabet_page') }}" class="{{ 'active' if active=='alphabet' }}"><svg class="nav-icon"><use href="#icon-letters"/></svg>Alphabet</a>
     <a href="{{ url_for('live.live_page') }}" class="{{ 'active' if active=='live' }}"><svg class="nav-icon"><use href="#icon-message"/></svg>Live Conversation</a>
     <a href="{{ url_for('analytics.history_page') }}" class="{{ 'active' if active=='history' }}"><svg class="nav-icon"><use href="#icon-history"/></svg>History</a>
     <a href="{{ url_for('analytics.gestures_page') }}" class="{{ 'active' if active=='gestures' }}"><svg class="nav-icon"><use href="#icon-hand"/></svg>Gestures</a>

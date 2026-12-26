@@ -1,5 +1,6 @@
 from flask import Flask, render_template, redirect, url_for, send_from_directory
 from flask_cors import CORS
+import mimetypes
 import os
 
 from config import Config
@@ -16,6 +17,11 @@ from predict_routes import predict_bp
 from sync_routes import sync_bp
 from isl_predict_routes import isl_predict_bp
 from sign_routes import sign_bp
+
+
+# Some Windows installs report .js as plain text, which browsers refuse to run
+# as a module (the flash cards on the Learn tab are one).
+mimetypes.add_type('text/javascript', '.js')
 
 
 def create_app(config_object=Config):

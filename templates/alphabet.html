@@ -41,7 +41,7 @@
     </div>
     <h2 style="margin-top:20px;">Add your own examples (optional)</h2>
     <p id="abCount"></p>
-    <p>If a sign is missed or misread, click it and record your own hand. For a double letter, relax your hand in between. Move your hand out of view to finish and hear the word.</p>
+    <p>If a sign is missed or misread, click it and record your own hand (saved in this browser; export it from Sign Words). For a double letter, relax your hand in between. Move your hand out of view to finish and hear the word.</p>
     <div id="abGrid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:8px;"></div>
     <button class="btn btn-outline" id="abForget" hidden style="margin-top:12px;">Delete my recordings</button>
     <p style="margin-top:12px; font-size:.85rem;">Built-in examples: <a href="https://github.com/eliutley1-hash/asl-flashcards">asl-flashcards</a> by Eli Utley (MIT).</p>
@@ -56,5 +56,6 @@
 <script src="{{ url_for('static', filename='js/gesture-classifier.js') }}"></script>
 <script src="{{ url_for('static', filename='js/asl-model.js') }}"></script>
 <script src="{{ url_for('static', filename='js/alphabet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sign-store.js') }}"></script>
 <script src="{{ url_for('static', filename='js/alphabet-page.js') }}"></script>
 {% endblock %}

@@ -5,6 +5,7 @@
   const video = $('abVideo'), overlay = $('abOverlay'), ctx = overlay.getContext('2d');
   const stabilizer = SignShape.createStabilizer();
   let builtin = null, readers = null, mode = 'letters', taught = [], camera = null, hands = null, word = '', capture = null, speakOn = true, goneSince = 0;
+  const store = SignStore.open();
   const WORD_END_MS = 800;   // hand out of view this long ends the word
 
   const status = text => { $('abStatus').textContent = text; };
@@ -56,7 +57,7 @@
 
   async function save(job){
     try{
-      await post('/api/signs/samples', { language: 'ASL-ABC', word: job.letter, frames: job.rows });
+      await (await store).add('ASL-ABC', job.letter, job.rows);
       taught.push({ letter: job.letter, rows: job.rows });
       buildReaders(); showGrid(); stabilizer.reset();
       status(`Saved your example of ${job.letter}.`);
@@ -146,8 +147,8 @@
   $('abForget').addEventListener('click', async () => {
     if(!confirm('Delete all your own letter and number recordings? The built-in examples stay.')) return;
     try{
-      for(const sign of known()) await api(`/api/signs/samples?language=ASL-ABC&word=${encodeURIComponent(sign)}`, { method: 'DELETE' });
-      taught = []; buildReaders(); showGrid(); status('Your recordings were deleted.');
+      for(const sign of known()) await (await store).remove('ASL-ABC', sign);
+      await loadTaught(); status('Your recordings were deleted.');
     }catch(e){ status(e.message); }
   });
 
@@ -155,7 +156,9 @@
   api('/static/data/asl-hands.json')
     .then(data => { builtin = data.samples; buildReaders(); })
     .catch(() => status('The built-in examples could not be loaded. Reload the page.'));
-  api('/api/signs/samples?language=ASL-ABC')
-    .then(list => { taught = list.map(s => ({ letter: s.word.toUpperCase(), rows: s.frames })); buildReaders(); showGrid(); })
-    .catch(e => status(e.message));
+  async function loadTaught(){
+    taught = (await (await store).list('ASL-ABC')).map(s => ({ letter: s.word.toUpperCase(), rows: s.frames }));
+    buildReaders(); showGrid();
+  }
+  loadTaught().catch(e => status(e.message));
 })();

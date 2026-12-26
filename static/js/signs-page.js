@@ -1,16 +1,14 @@
-/* Sign Words page: camera, ASL model calls, BSL teaching and matching. */
+/* Sign Words page: camera, teaching (ASL and BSL) and matching. */
 (function(){
   'use strict';
   const $ = id => document.getElementById(id);
   const video = $('swVideo'), overlay = $('swOverlay'), ctx = overlay.getContext('2d');
 
-  // The ASL model's answer is used only when it clearly prefers one word.
-  // Not yet tuned with the installed model: adjust after testing.
-  const ASL_MIN_PROBABILITY = 0.4, ASL_MIN_LEAD = 2;
-
   const segmenter = SignWords.createSegmenter();
   let language = 'ASL', speakOn = true, camera = null, holistic = null;
-  let asl = { ready: false }, examples = [], sentence = [];
+  let sentence = [];
+  const store = SignStore.open();   // signs live in this browser
+  const examples = { ASL: [], BSL: [] };   // taught signs, never mixed between languages
   let recording = null;            // {word} while waiting for a teaching example
   let queue = Promise.resolve();   // keeps words in the order they were signed
 
@@ -48,25 +46,20 @@
     });
   }
 
-  async function recogniseASL(frames){
-    status('Recognising…');
-    const { predictions } = await post('/api/signs/asl/predict', { frames });
-    const [first, second] = predictions;
-    if(first.probability >= ASL_MIN_PROBABILITY && (!second || first.probability >= ASL_MIN_LEAD * second.probability)) accept(first.word);
-    else unsure(predictions.map(p => p.word));
-  }
+  const matchTaught = (lang, frames) => SignWords.match(SignWords.toExample(frames, size()), examples[lang]);
 
-  function recogniseBSL(frames){
-    const result = SignWords.match(SignWords.toExample(frames, size()), examples);
+  // Matching uses only the signs taught for the chosen language.
+  function recognise(lang, frames){
+    const result = matchTaught(lang, frames);
     if(!result.ready) status(`Teach at least one word first (${SignWords.MIN_SAMPLES} examples).`);
     else if(result.sure) accept(result.word);
     else unsure(result.choices);
   }
 
-  async function saveExample(word, frames){
+  async function saveExample(lang, word, frames){
     const example = SignWords.toExample(frames, size());
-    const saved = await post('/api/signs/samples', { language: 'BSL', word, frames: example });
-    examples.push({ word: saved.word, frames: example });
+    const saved = await (await store).add(lang, word, example);
+    examples[lang].push({ word: saved.word, frames: example });
     showWords();
     status(`Saved example ${saved.count} of "${saved.word}".`);
   }
@@ -76,7 +69,7 @@
     recording = null; $('swRecord').disabled = false;
     const lang = language;
     queue = queue
-      .then(() => job ? saveExample(job.word, frames) : lang === 'ASL' ? (asl.ready ? recogniseASL(frames) : status(asl.message)) : recogniseBSL(frames))
+      .then(() => job ? saveExample(job.lang, job.word, frames) : recognise(lang, frames))
       .catch(e => status(e.message));
   }
 
@@ -98,8 +91,9 @@
   }
 
   function showWords(){
-    const counts = {};
-    examples.forEach(e => { counts[e.word] = (counts[e.word] || 0) + 1; });
+    const counts = {}, own = new Set();
+    const lang = language;
+    examples[lang].forEach(e => { counts[e.word] = (counts[e.word] || 0) + 1; if(!e.shared) own.add(e.word); });
     const list = $('swWords'); list.textContent = '';
     Object.keys(counts).sort().forEach(word => {
       const li = document.createElement('li');
@@ -108,13 +102,14 @@
       const del = document.createElement('button');
       del.type = 'button'; del.className = 'btn btn-outline'; del.textContent = 'Delete';
       del.addEventListener('click', async () => {
-        if(!confirm(`Delete all examples of "${word}"?`)) return;
+        if(!confirm(`Delete your examples of "${word}"?`)) return;
         try{
-          await api(`/api/signs/samples?language=BSL&word=${encodeURIComponent(word)}`, { method: 'DELETE' });
-          examples = examples.filter(e => e.word !== word); showWords();
+          await (await store).remove(lang, word);
+          await loadExamples();
         }catch(e){ status(e.message); }
       });
-      li.appendChild(del); list.appendChild(li);
+      if(own.has(word)) li.appendChild(del);
+      list.appendChild(li);
     });
   }
 
@@ -124,9 +119,10 @@
     $('swLangLabel').textContent = `· ${lang}`;
     $('swASL').className = 'btn ' + (lang === 'ASL' ? 'btn-primary' : 'btn-outline');
     $('swBSL').className = 'btn ' + (lang === 'BSL' ? 'btn-primary' : 'btn-outline');
-    $('swAslPanel').hidden = lang !== 'ASL'; $('swBslPanel').hidden = lang !== 'BSL';
+    $('swTeachTitle').textContent = `Teach ${lang === 'ASL' ? 'an ASL' : 'a BSL'} sign`;
+    showWords();
     $('swWord').textContent = '—'; $('swChoices').textContent = '';
-    status(lang === 'ASL' && !asl.ready && asl.message ? asl.message : '');
+    status('');
   }
 
   $('swASL').addEventListener('click', () => choose('ASL'));
@@ -140,7 +136,7 @@
     const word = $('swTeachWord').value.trim();
     if(!word) return status('Type the word first.');
     if(!camera) return status('Start the camera first.');
-    const job = recording = { word, armed: false };
+    const job = recording = { word, lang: language, armed: false };
     $('swRecord').disabled = true; segmenter.reset();
     let n = 3;
     (function tick(){
@@ -167,7 +163,7 @@
     try{
       if(!holistic){
         holistic = new Holistic({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic@0.5.1675471629/${f}` });
-        holistic.setOptions({ modelComplexity: 1, smoothLandmarks: true, refineFaceLandmarks: false,
+        holistic.setOptions({ modelComplexity: 0, smoothLandmarks: true, refineFaceLandmarks: false,
                               minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
         holistic.onResults(onResults);
       }
@@ -182,14 +178,30 @@
     }
   });
 
-  api('/api/signs/asl/status').then(info => {
-    asl = info;
-    const box = $('swAslInfo'); box.textContent = info.ready ? `${info.words.length} words are available:` : info.message;
-    if(info.ready){
-      const words = document.createElement('p'); words.textContent = info.words.join(', ');
-      words.style.cssText = 'max-height:180px; overflow:auto;'; box.appendChild(words);
-    } else if(language === 'ASL') status(info.message);
-  }).catch(e => { asl = { ready: false, message: e.message }; $('swAslInfo').textContent = e.message; });
+  async function loadExamples(){
+    for(const lang of ['ASL', 'BSL']) examples[lang] = await (await store).list(lang);
+    showWords();
+  }
 
-  api('/api/signs/samples?language=BSL').then(list => { examples = list; showWords(); }).catch(e => status(e.message));
+  $('swExport').addEventListener('click', async () => {
+    try{
+      const url = URL.createObjectURL(new Blob([await (await store).exportText()], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'my-signs.json';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }catch(e){ status(e.message); }
+  });
+  $('swImport').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if(!file) return;
+    try{
+      const { added, skipped } = await (await store).importText(await file.text());
+      await loadExamples();
+      status(`Imported ${added} example(s); skipped ${skipped} already present or unreadable.`);
+    }catch(e){ status(e.message); }
+    event.target.value = '';
+  });
+
+  loadExamples().catch(e => status(e.message));
 })();

@@ -59,3 +59,18 @@ def test_learn_pages_render(registered_client):
     assert registered_client.get('/learn/practice/GREET_HELLO').status_code == 200
     assert registered_client.get('/learn/practice/NOPE').status_code == 404
     assert registered_client.get('/learn/progress').status_code == 200
+
+def test_learn_tab_shows_flash_cards(registered_client):
+    html = registered_client.get('/learn').get_data(as_text=True)
+    for element in ('id="start"', 'id="startQuiz"', 'id="startSpell"', 'id="stage"', 'id="strip"'):
+        assert element in html
+    assert 'Practice Now' not in html
+
+
+def test_flash_card_files_are_served(client):
+    signs = [chr(c) for c in range(ord('A'), ord('Z') + 1)] + ['6', '7', '8', '9', '10b', 'ILY']
+    paths = [f'hands/{s}.svg' for s in signs] + [f'hands/{n}.jpg' for n in range(1, 6)]
+    for path in paths + ['flashcards.js', 'flashcards.css', 'model.js', 'data.json', 'LICENSE.txt']:
+        res = client.get(f'/static/learn-asl/{path}')
+        assert res.status_code == 200, path
+    assert client.get('/static/learn-asl/flashcards.js').mimetype == 'text/javascript'

@@ -43,20 +43,26 @@
       <button class="btn btn-outline" id="swClear">Clear</button>
     </div>
 
-    <div id="swAslPanel">
-      <h2 style="margin-top:20px;">ASL words</h2>
-      <p id="swAslInfo">Checking the model…</p>
-      <p>To recognise a sign, face, body and hand positions (not video) are sent to the server. They are not saved.</p>
-    </div>
-
-    <div id="swBslPanel" hidden>
-      <h2 style="margin-top:20px;">Teach a BSL sign</h2>
-      <p>Ask a fluent BSL signer to record each word at least 3 times (5 is better). The app copies what it is shown, so a wrongly made sign is learnt wrongly. Only hand and body positions are saved, not video.</p>
+    <div id="swTeachPanel">
+      <h2 style="margin-top:20px;" id="swTeachTitle">Teach an ASL sign</h2>
+      <p>Add any word you need. Ask a fluent signer of that language to record each word at least 3 times (5 is better). The app copies what it is shown, so a wrongly made sign is learnt wrongly. Only hand and body positions are saved, not video.</p>
       <div class="row">
         <input type="text" id="swTeachWord" maxlength="60" placeholder="Word, for example: thank you" style="flex:1; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--panel-2); font-family:inherit;" />
         <button class="btn btn-primary" id="swRecord">Record one example</button>
       </div>
+      <p>Everyday words to start with (click one, then record it):</p>
+      <div class="suggestion-row">
+        {% for w in ['hello','bye','please','thank you','sorry','yes','no','help','good','nice','meet','love','you','me','they','we','all','name','friend','family','how','what','where','eat','drink','water','bathroom','more','stop','go','come','fine','morning','night'] %}<button type="button" class="suggestion-chip" onclick="document.getElementById('swTeachWord').value=this.textContent">{{ w }}</button>{% endfor %}
+      </div>
       <ul id="swWords"></ul>
+    </div>
+
+    <h2 style="margin-top:20px;">Your training data</h2>
+    <p>Everything you record is saved in this browser only, not on the server. Clearing the browser's site data deletes it, so export a copy now and then. The file holds hand and body positions for words, letters and numbers, not video.</p>
+    <div class="row">
+      <button class="btn btn-outline" id="swExport" type="button">Export my signs</button>
+      <label class="btn btn-outline" for="swImport">Import signs</label>
+      <input type="file" id="swImport" accept=".json,application/json" hidden />
     </div>
   </div>
 </div>
@@ -67,5 +73,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic@0.5.1675471629/holistic.js" crossorigin="anonymous"></script>
 <script src="{{ url_for('static', filename='js/sign-words.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sign-store.js') }}"></script>
 <script src="{{ url_for('static', filename='js/signs-page.js') }}"></script>
 {% endblock %}

@@ -1,0 +1,11 @@
+# never upload the local database: it holds your accounts and login history
+*.db
+instance/
+.env
+.env.*
+venv/
+.venv/
+__pycache__/
+tests/
+public/
+.DS_Store

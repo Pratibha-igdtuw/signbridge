@@ -1,7 +1,9 @@
+import secrets
+import uuid
 from datetime import datetime
 from functools import wraps
 
-from flask import Blueprint, request, jsonify, session, render_template, redirect, url_for
+from flask import Blueprint, request, jsonify, session, render_template, redirect, url_for, current_app
 
 from database import db, User, LoginEvent
 from security import limiter, is_valid_email, is_strong_password
@@ -23,6 +25,34 @@ def login_required(f):
 def current_user():
     uid = session.get('user_id')
     return User.query.get(uid) if uid else None
+
+
+def sign_in_guest():
+    """Guest mode: give each browser its own throwaway account, recreated if the
+    temporary database has been reset since the last visit."""
+    token = session.get('guest') or uuid.uuid4().hex
+    email = f'guest-{token}@guest.invalid'
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        user = User(name='Guest', email=email, role='user')
+        user.set_password(secrets.token_urlsafe(24))
+        db.session.add(user)
+        db.session.commit()
+    session['guest'] = token
+    session['user_id'] = user.id
+    session.permanent = True
+
+
+@auth_bp.before_app_request
+def keep_guest_signed_in():
+    if current_app.config.get('GUEST_MODE') and request.endpoint not in ('static', 'service_worker'):
+        sign_in_guest()
+
+
+@auth_bp.before_request
+def no_accounts_in_guest_mode():
+    if current_app.config.get('GUEST_MODE') and request.endpoint in ('auth.register', 'auth.login'):
+        return jsonify({'error': 'This site runs without accounts.'}), 403
 
 
 # ---------- Pages ----------
