@@ -30,7 +30,7 @@
 
   /* Collects frames from the moment a hand comes up until the hands go down again. */
   function createSegmenter(options){
-    const o = Object.assign({ endGapMs: 450, minMs: 300, maxMs: 4000 }, options);
+    const o = Object.assign({ endGapMs: 250, minMs: 300, maxMs: 4000 }, options);
     let frames = [], startedAt = 0, lastUpAt = 0, upCount = 0, waitForRest = false;
     function finish(){
       const sign = frames.slice(0, upCount);   // drop the frames after the hands went down

@@ -61,7 +61,7 @@
   }
 
   /* Majority vote over recent frames, so one misread frame does not restart the hold. */
-  function createStabilizer(windowSize = 10, needed = 7){
+  function createStabilizer(windowSize = 6, needed = 4){
     let frames = [], locked = null;
     return {
       push(shapeKey){
